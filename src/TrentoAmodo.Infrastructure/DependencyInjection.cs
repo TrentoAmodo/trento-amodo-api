@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using TrentoAmodo.Application.Routing;
 using TrentoAmodo.Infrastructure.Persistence;
+using TrentoAmodo.Infrastructure.Routing;
 
 namespace TrentoAmodo.Infrastructure;
 
@@ -9,6 +12,10 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
     {
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+
+        // Raw Npgsql access for the pgRouting queries, which EF Core can't express.
+        services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
+        services.AddScoped<IPathFinder, PgRoutingPathFinder>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>("database");

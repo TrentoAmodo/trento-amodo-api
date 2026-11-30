@@ -4,3 +4,26 @@ GET {{TrentoAmodo.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+# Shortest walking route: Piazza Duomo -> MUSE
+POST {{TrentoAmodo.Api_HostAddress}}/routes
+Content-Type: application/json
+
+{
+  "origin": { "latitude": 46.0670, "longitude": 11.1211 },
+  "destination": { "latitude": 46.0631, "longitude": 11.1137 }
+}
+
+###
+
+# Same trip, walking home at night: prefer well-lit and safer streets
+POST {{TrentoAmodo.Api_HostAddress}}/routes
+Content-Type: application/json
+
+{
+  "origin": { "latitude": 46.0670, "longitude": 11.1211 },
+  "destination": { "latitude": 46.0631, "longitude": 11.1137 },
+  "preferences": { "lighting": "High", "safety": "Medium" }
+}
+
+###
