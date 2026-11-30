@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-This is a freshly scaffolded ASP.NET Core Web API (default `dotnet new webapi` template, controller-based) targeting .NET 10. The only endpoint is the template's example `WeatherForecastController`; no real domain logic, database, or authentication has been added yet.
+ASP.NET Core Web API (controller-based) targeting .NET 10, backed by Postgres (EF Core for the app schema, PostGIS + pgRouting for routing). The first real feature is preference-aware walking route planning (`POST /routes`). No authentication yet. The template's `WeatherForecastController` is still there.
 
 ## Commands
 
@@ -19,9 +19,18 @@ There are no test projects and no lint/format configs in the repo yet.
 
 ## Architecture
 
+Projects (hexagonal): `TrentoAmodo.Domain` (no dependencies) ← `TrentoAmodo.Application` (use cases + outbound ports) ← `TrentoAmodo.Infrastructure` (adapters: EF Core, Npgsql/pgRouting) and `TrentoAmodo.Api` (inbound HTTP adapter, composition root).
+
+Routing:
+- `Domain/Routing` — `GeoPoint`, `RoutePreferences`, `CostWeightPolicy` (the business rule mapping preferences to path-finding penalties), `Route` (stitches segments, computes the summary), `ServiceArea` (Trento bounds).
+- `Application/Routing` — `PlanRouteHandler` use case and the `IPathFinder` port.
+- `Infrastructure/Routing/PgRoutingPathFinder` — calls the `routing.plan_route` SQL function (`db/routing/functions.sql`), which applies the weights it receives and never decides them.
+- The `routing` schema is not managed by EF Core: it's built locally by `etl/build.sh` from `data/`, committed as `db/routing/routing-data.sql.gz`, and restored on staging by `deploy/apply-routing-data.sh` during deploy. Local Postgres must stay version-aligned with staging (PG 16, PostGIS 3.4, pgRouting 3.6.1).
+
+API project:
 - `Program.cs` — minimal hosting model entry point. Registers MVC controllers (`AddControllers`) and Swashbuckle (`AddSwaggerGen`/`UseSwagger`/`UseSwaggerUI`), with the Swagger UI exposed in every environment at `/swagger`.
 - `Controllers/` — one controller per route group, following standard ASP.NET Core MVC conventions (`[ApiController]`, `[Route("[controller]")]`).
-- `appsettings.json` / `appsettings.Development.json` — standard layered configuration; no external services or connection strings configured.
+- `appsettings.json` / `appsettings.Development.json` — standard layered configuration; `ConnectionStrings:Default` points at Postgres (override locally in the gitignored `appsettings.Development.Local.json`).
 - `Properties/launchSettings.json` — defines two launch profiles, `http` and `https`, used by `dotnet run --launch-profile <name>`.
 - `TrentoAmodo.Api.http` — manual HTTP request file (usable with the VS Code/Rider HTTP client) for exercising endpoints during development.
 

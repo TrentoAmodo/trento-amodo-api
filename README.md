@@ -24,6 +24,18 @@ Local development dependencies (Postgres, and future services such as cache or s
 2. Start the services: `docker compose up -d`
 3. Stop them: `docker compose down` (add `-v` to also delete the Postgres data volume)
 
+Postgres runs from the `pgrouting/pgrouting:16-3.4-3.6.1` image (PostgreSQL 16 + PostGIS 3.4 + pgRouting 3.6.1), matching staging. If you used this repo before the switch from `postgres:17-alpine`, the new image uses a new volume (`trento-amodo-postgres16-data`): re-apply migrations and build the routing data (below). The old `trento-amodo-postgres-data` volume can then be removed with `docker volume rm trento-amodo-postgres-data`.
+
+## Routing data
+
+Walking routes are computed by pgRouting over a graph built from the municipal open data in `data/` (street graph, acoustic zoning, street lamps, trees, road incidents).
+
+- `etl/build.sh` loads the sources (through a one-shot GDAL container, the `gdal` service in the `etl` compose profile), builds the `routing` schema in your local database (`etl/sql/*.sql`) and exports it to `db/routing/routing-data.sql.gz`. It only needs Docker, a running `docker compose up -d` and your `.env`. Run it after cloning, and whenever `data/` or `etl/` change.
+- `db/routing/functions.sql` holds the routing SQL functions (`routing.plan_route`); `etl/build.sh` applies it locally too. After editing only this file, apply it with `docker compose exec -T postgres sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB -f /db/routing/functions.sql'`.
+- Commit `db/routing/routing-data.sql.gz` together with the changes that produced it. The build is deterministic, so an unchanged dataset produces a byte-identical file. On deploy, the workflow restores it on staging only if it changed (see `deploy/SERVER_SETUP.md`).
+
+Try it from Swagger (`/swagger`) or with `TrentoAmodo.Api.http`: `POST /routes` with an origin, a destination and optional preferences (`lighting`, `shade`, `quiet`, `safety`, each `Off`/`Low`/`Medium`/`High`) returns the route as a GeoJSON Feature.
+
 ## Database (EF Core)
 
 The API connects to Postgres through `TrentoAmodo.Infrastructure` (the persistence adapter), using EF Core with a code-first workflow.
