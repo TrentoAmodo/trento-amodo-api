@@ -486,3 +486,7 @@ $RECYCLE.BIN/
 
 # Lidar data (heavy)
 data/lidar_2014.tiff
+
+# Windows download markers and GDAL sidecar files
+*:Zone.Identifier
+*.aux.xml

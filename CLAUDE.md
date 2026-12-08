@@ -38,6 +38,7 @@ API project:
 
 - **Branching**: `main` only ever receives merges from `development` and exists to trigger staging deploy (`.github/workflows/deploy-staging.yml` runs on every push to `main`). Day-to-day work (small fixes, docs, config tweaks) happens as direct commits on `development`; only non-trivial work gets its own `feature/...`/`fix/...` branch off `development`, merged back when done. When ready to deploy, merge `development` into `main`.
 - **Conventional Commits** and **Conventional Branch** naming are required for all commits and branches (e.g. `feat:`, `fix:`, `chore:`; branches like `feature/...`, `fix/...`).
-- **English only**: all user-visible text — code, comments, strings, commit messages, branch names, PR descriptions, docs — must be in English, with no exceptions.
+- **Jira traceability**: every change to the code must be linked to a Jira issue in project `TA` (https://t55trentoamodo.atlassian.net), either in the branch name (e.g. `feature/TA-18-routing-core`) or in the commit message (e.g. a `Refs: TA-18` footer). If no issue exists for the work, create or ask for one first.
+- **English only**: all user-visible text — code, comments, strings, commit messages, branch names, PR descriptions, docs, and Jira (issues, epics, descriptions, comments) — must be in English, with no exceptions.
 - **Never push** to a remote unless explicitly asked to in that moment; a prior push approval does not carry over.
 - **Design-first**: this project targets a hexagonal architecture (ports and adapters) as much as possible. Keep domain/application logic independent of infrastructure (ASP.NET Core, EF Core, external services), expose ports from the core and implement adapters around them. Never take a shortcut without asking first.
