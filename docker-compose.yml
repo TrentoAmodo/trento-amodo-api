@@ -1,6 +1,8 @@
 services:
   postgres:
-    image: postgres:17-alpine
+    # Matches staging: Ubuntu 24.04 ships PostgreSQL 16, PostGIS 3.4 and pgRouting 3.6.1.
+    # Keep versions aligned, since the routing dataset is built locally and restored on staging.
+    image: pgrouting/pgrouting:16-3.4-3.6.1
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -10,11 +12,24 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      # Read by the routing ETL (etl/build.sh) through psql inside this container.
+      - ./etl:/etl:ro
+      - ./db:/db:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
+    networks:
+      - trento-amodo-net
+
+  # One-shot GDAL container used only by the routing ETL (etl/build.sh) to load the
+  # GeoPackage/GeoJSON sources into Postgres. Never started by a plain `docker compose up`.
+  gdal:
+    image: ghcr.io/osgeo/gdal:ubuntu-small-3.11.0
+    profiles: [etl]
+    volumes:
+      - ./data:/data:ro
     networks:
       - trento-amodo-net
 
@@ -24,4 +39,5 @@ networks:
 
 volumes:
   postgres-data:
-    name: trento-amodo-postgres-data
+    # PostgreSQL 16 data directory (a volume created by the former postgres:17 image is not compatible).
+    name: trento-amodo-postgres16-data

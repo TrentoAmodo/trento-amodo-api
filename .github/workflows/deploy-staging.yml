@@ -10,6 +10,7 @@ env:
   DEPLOY_USER: tam-deploy
   DEPLOY_BASE_PATH: /var/www/trento-amodo-api
   SERVICE_NAME: trento-amodo-api
+  ROUTING_BUNDLE: trento-amodo-routing
 
 jobs:
   deploy:
@@ -61,13 +62,20 @@ jobs:
       - name: Create release archive
         run: tar -czf "${{ env.ARTIFACT_NAME }}" -C publish .
 
-      - name: Upload archive and migrations bundle to staging server
+      # The routing dataset is built locally (etl/build.sh) and versioned; here it's only shipped and
+      # restored. See deploy/apply-routing-data.sh.
+      - name: Bundle routing data
+        run: |
+          mkdir -p "${{ env.ROUTING_BUNDLE }}"
+          cp deploy/apply-routing-data.sh db/routing/routing-data.sql.gz db/routing/functions.sql "${{ env.ROUTING_BUNDLE }}/"
+
+      - name: Upload archive, migrations bundle and routing data to staging server
         uses: appleboy/scp-action@v1
         with:
           host: ${{ secrets.T55_STAGING_DEPLOY_HOST }}
           username: ${{ env.DEPLOY_USER }}
           key: ${{ secrets.T55_STAGING_DEPLOY_KEY }}
-          source: "${{ env.ARTIFACT_NAME }},efbundle"
+          source: "${{ env.ARTIFACT_NAME }},efbundle,${{ env.ROUTING_BUNDLE }}"
           target: /tmp
 
       - name: Release on staging server
@@ -87,6 +95,11 @@ jobs:
             chmod +x /tmp/efbundle
             /tmp/efbundle --connection "$CONNECTION_STRING"
             rm -f /tmp/efbundle
+
+            ROUTING_DIR="/tmp/${{ env.ROUTING_BUNDLE }}"
+            bash "$ROUTING_DIR/apply-routing-data.sh" "$CONNECTION_STRING" \
+              "$ROUTING_DIR/routing-data.sql.gz" "$ROUTING_DIR/functions.sql"
+            rm -rf "$ROUTING_DIR"
 
             mkdir -p "$RELEASE_DIR"
             tar -xzf "/tmp/${{ env.ARTIFACT_NAME }}" -C "$RELEASE_DIR"

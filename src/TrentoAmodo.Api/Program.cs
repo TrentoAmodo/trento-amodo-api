@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using TrentoAmodo.Application;
 using TrentoAmodo.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,12 +9,15 @@ builder.Configuration.AddJsonFile("appsettings.Development.Local.json", optional
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Connection string 'Default' not configured.");
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
 
 var app = builder.Build();

@@ -24,6 +24,27 @@ Local development dependencies (Postgres, and future services such as cache or s
 2. Start the services: `docker compose up -d`
 3. Stop them: `docker compose down` (add `-v` to also delete the Postgres data volume)
 
+Postgres runs from the `pgrouting/pgrouting:16-3.4-3.6.1` image (PostgreSQL 16 + PostGIS 3.4 + pgRouting 3.6.1), matching staging. If you used this repo before the switch from `postgres:17-alpine`, the new image uses a new volume (`trento-amodo-postgres16-data`): re-apply migrations and build the routing data (below). The old `trento-amodo-postgres-data` volume can then be removed with `docker volume rm trento-amodo-postgres-data`.
+
+## Routing data
+
+Walking routes are computed by pgRouting over a pedestrian graph built from the data in `data/` (described in `data/README.md`): the municipal street graph merged with the OpenStreetMap footways, paths and stairs, enriched with elevation (LiDAR terrain model), street lamps, trees, acoustic zoning, road incidents and accessibility features (kerbs, barriers, surfaces).
+
+The LiDAR terrain model (`data/lidar_2014.tiff`, 3.7 GB) is not versioned: get it from the data maintainers and put it in `data/` if you need to rebuild the dataset. Everyone else can just use the committed `db/routing/routing-data.sql.gz`.
+
+- `etl/build.sh` loads the sources (through a one-shot GDAL container, the `gdal` service in the `etl` compose profile), builds the graph (`etl/sql/10_graph.sql`), samples the terrain model every 5 m along each edge, computes the per-edge attributes (`etl/sql/20_metrics.sql`) and exports the `routing` schema to `db/routing/routing-data.sql.gz`. It needs Docker, a running `docker compose up -d`, your `.env` and the LiDAR file. Run it whenever `data/` or `etl/` change.
+- To load the committed dataset into your local database without rebuilding it: `docker compose exec -T postgres sh -c 'gunzip -c /db/routing/routing-data.sql.gz | psql -q -U $POSTGRES_USER -d $POSTGRES_DB && psql -q -U $POSTGRES_USER -d $POSTGRES_DB -f /db/routing/functions.sql'` (requires the postgis and pgrouting extensions, created by `etl/build.sh` or with `CREATE EXTENSION`).
+- `db/routing/functions.sql` holds the routing SQL functions (`routing.plan_route`); `etl/build.sh` applies it locally too. After editing only this file, apply it with `docker compose exec -T postgres sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB -f /db/routing/functions.sql'`.
+- Commit `db/routing/routing-data.sql.gz` together with the changes that produced it. The build is deterministic, so an unchanged dataset produces a byte-identical file. On deploy, the workflow restores it on staging only if it changed (see `deploy/SERVER_SETUP.md`).
+
+Try it from Swagger (`/swagger`) or with `TrentoAmodo.Api.http`. `POST /routes` takes:
+
+- `origin`, `destination`: WGS84 coordinates inside Trento;
+- `priority`: `Fastest`, `Balanced` (default) or `Comfort`, i.e. how much longer a walk is acceptable for the preferences;
+- `preferences`: any combination of `Brighter` (street lamps), `Quieter` (acoustic zoning, busy roads), `Shadier` (trees), `Safer` (road incidents, busy roads), `Flatter` (less climbing), `StepFree` (no stairs or barriers, gentle slopes, smooth surfaces; applies whatever the priority).
+
+It returns up to 3 distinct routes as a GeoJSON FeatureCollection, the suggested one first (the others: the fastest route, a more comfortable trade-off, or one preference at a time). Each route has its length, slope-aware walking time, ascent/descent, the difference from the fastest route, the share satisfying each preference (with data coverage), warnings (e.g. stairs that couldn't be avoided) and its segments.
+
 ## Database (EF Core)
 
 The API connects to Postgres through `TrentoAmodo.Infrastructure` (the persistence adapter), using EF Core with a code-first workflow.
