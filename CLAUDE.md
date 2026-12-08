@@ -22,9 +22,9 @@ There are no test projects and no lint/format configs in the repo yet.
 Projects (hexagonal): `TrentoAmodo.Domain` (no dependencies) ← `TrentoAmodo.Application` (use cases + outbound ports) ← `TrentoAmodo.Infrastructure` (adapters: EF Core, Npgsql/pgRouting) and `TrentoAmodo.Api` (inbound HTTP adapter, composition root).
 
 Routing:
-- `Domain/Routing` — `GeoPoint`, `RoutePreferences`, `CostWeightPolicy` (the business rule mapping preferences to path-finding penalties), `Route` (stitches segments, computes the summary), `ServiceArea` (Trento bounds).
-- `Application/Routing` — `PlanRouteHandler` use case and the `IPathFinder` port.
-- `Infrastructure/Routing/PgRoutingPathFinder` — calls the `routing.plan_route` SQL function (`db/routing/functions.sql`), which applies the weights it receives and never decides them.
+- `Domain/Routing` — `RouteOptions` (priority + preferences), `CostWeightPolicy` (the business rule mapping options to path-finding penalties), `RouteAlternatives` (which alternative routes to compute), `RouteAssessment` (preference satisfaction and warnings), `Route` (stitches segments, totals, similarity), `ServiceArea` (Trento bounds).
+- `Application/Routing` — `PlanRouteHandler` use case (computes the candidates, drops similar routes, compares to the fastest) and the `IPathFinder` port.
+- `Infrastructure/Routing/PgRoutingPathFinder` — calls the `routing.plan_route` SQL function (`db/routing/functions.sql`), which applies the weights it receives and never decides them. The graph is directed: the base cost is the slope-aware walking time (Tobler) in the direction of travel.
 - The `routing` schema is not managed by EF Core: it's built locally by `etl/build.sh` from `data/`, committed as `db/routing/routing-data.sql.gz`, and restored on staging by `deploy/apply-routing-data.sh` during deploy. Local Postgres must stay version-aligned with staging (PG 16, PostGIS 3.4, pgRouting 3.6.1).
 
 API project:
