@@ -1,35 +1,51 @@
 namespace TrentoAmodo.Domain.Routing;
 
 /// <summary>
-/// Business rule that turns user preferences into path-finding penalties. It is the single place that
-/// decides how much detour each preference is worth; the routing engine only applies the result.
+/// Business rule that turns route options into path-finding penalties. It is the single place that decides
+/// how much detour each preference is worth; the routing engine only applies the result.
 /// </summary>
 public static class CostWeightPolicy
 {
-    // Detour tolerance per level: with High, a segment that fully fails the criterion costs 4x its length.
-    private static double Weight(PreferenceLevel level) => level switch
+    /// <summary>Extra seconds per meter climbed for <see cref="RoutePreference.Flatter"/>, before the priority factor.</summary>
+    public const double ClimbPenaltySecondsPerMeter = 8;
+
+    // Step-free routing: stairs are practically excluded (taken only when nothing else connects), barriers
+    // strongly avoided, slopes and rough surfaces weighed progressively.
+    private const double StepsPenalty = 100;
+    private const double BarrierPenalty = 20;
+    private const double SlopePenalty = 3;
+    private const double RoughPenalty = 1.5;
+
+    /// <summary>Detour tolerance: with Comfort, a segment fully failing a preference costs 3.5x its time.</summary>
+    public static double PriorityFactor(RoutePriority priority) => priority switch
     {
-        PreferenceLevel.Off => 0,
-        PreferenceLevel.Low => 0.5,
-        PreferenceLevel.Medium => 1.5,
-        PreferenceLevel.High => 3,
-        _ => throw new ArgumentOutOfRangeException(nameof(level), level, "Unknown preference level."),
+        RoutePriority.Fastest => 0,
+        RoutePriority.Balanced => 1,
+        RoutePriority.Comfort => 2.5,
+        _ => throw new ArgumentOutOfRangeException(nameof(priority), priority, "Unknown route priority."),
     };
 
-    public static CostWeights From(RoutePreferences preferences)
+    public static CostWeights From(RouteOptions options)
     {
-        ArgumentNullException.ThrowIfNull(preferences);
+        ArgumentNullException.ThrowIfNull(options);
 
-        var quiet = Weight(preferences.Quiet);
-        var safety = Weight(preferences.Safety);
+        var factor = PriorityFactor(options.Priority);
+        double When(RoutePreference preference, double weight) => options.Has(preference) ? weight : 0;
+
+        var stepFree = options.Has(RoutePreference.StepFree);
 
         return new CostWeights(
-            unlit: Weight(preferences.Lighting),
-            unshaded: Weight(preferences.Shade),
-            noise: quiet,
-            danger: safety,
-            // Busy roads are both noisy and less safe for pedestrians: both preferences push away from them,
-            // without adding up twice when both are set.
-            traffic: Math.Max(quiet, safety) / 2);
+            unlit: When(RoutePreference.Brighter, factor),
+            unshaded: When(RoutePreference.Shadier, factor),
+            noise: When(RoutePreference.Quieter, factor),
+            danger: When(RoutePreference.Safer, factor),
+            // Busy roads are both noisy and less safe: both preferences push away from them, without adding
+            // up twice when both are set.
+            traffic: Math.Max(When(RoutePreference.Quieter, factor), When(RoutePreference.Safer, factor)) / 2,
+            slope: stepFree ? SlopePenalty : 0,
+            rough: stepFree ? RoughPenalty : 0,
+            steps: stepFree ? StepsPenalty : 0,
+            barrier: stepFree ? BarrierPenalty : 0,
+            climbSecondsPerMeter: When(RoutePreference.Flatter, ClimbPenaltySecondsPerMeter * factor));
     }
 }

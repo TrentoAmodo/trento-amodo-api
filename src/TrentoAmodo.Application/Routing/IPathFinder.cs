@@ -3,7 +3,7 @@ using TrentoAmodo.Domain.Routing;
 namespace TrentoAmodo.Application.Routing;
 
 /// <summary>
-/// Outbound port to the path-finding engine over the walkable street network.
+/// Outbound port to the path-finding engine over the walkable network.
 /// </summary>
 public interface IPathFinder
 {
@@ -12,7 +12,7 @@ public interface IPathFinder
     /// </summary>
     /// <returns>
     /// The path as consecutive segments in travel order, or an empty list when no path exists (e.g. a point
-    /// is too far from the street network, or both points snap onto the same location).
+    /// is too far from the network, or both points snap onto the same location).
     /// </returns>
     Task<IReadOnlyList<RouteSegment>> FindPathAsync(
         GeoPoint origin,

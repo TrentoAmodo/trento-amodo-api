@@ -5,7 +5,7 @@ Accept: application/json
 
 ###
 
-# Shortest walking route: Piazza Duomo -> MUSE
+# Fastest walking route: Piazza Duomo -> MUSE
 POST {{TrentoAmodo.Api_HostAddress}}/routes
 Content-Type: application/json
 
@@ -16,14 +16,28 @@ Content-Type: application/json
 
 ###
 
-# Same trip, walking home at night: prefer well-lit and safer streets
+# Same trip, walking home at night: well-lit and quiet streets, with alternatives to compare
 POST {{TrentoAmodo.Api_HostAddress}}/routes
 Content-Type: application/json
 
 {
   "origin": { "latitude": 46.0670, "longitude": 11.1211 },
   "destination": { "latitude": 46.0631, "longitude": 11.1137 },
-  "preferences": { "lighting": "High", "safety": "Medium" }
+  "priority": "Balanced",
+  "preferences": ["Brighter", "Quieter"]
+}
+
+###
+
+# Uphill, with a stroller or wheelchair: Trento station -> Povo
+POST {{TrentoAmodo.Api_HostAddress}}/routes
+Content-Type: application/json
+
+{
+  "origin": { "latitude": 46.0722, "longitude": 11.1190 },
+  "destination": { "latitude": 46.0667, "longitude": 11.1497 },
+  "priority": "Comfort",
+  "preferences": ["StepFree", "Shadier"]
 }
 
 ###

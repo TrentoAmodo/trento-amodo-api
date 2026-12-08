@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using TrentoAmodo.Domain.Routing;
+using RouteOptions = TrentoAmodo.Domain.Routing.RouteOptions;
 
 namespace TrentoAmodo.Api.Contracts.Routing;
 
@@ -12,8 +13,17 @@ public sealed record PlanRouteRequest
     [Required]
     public required CoordinateDto Destination { get; init; }
 
-    /// <summary>Optional; omitted preferences default to <c>Off</c> (shortest route).</summary>
-    public PreferencesDto Preferences { get; init; } = new();
+    /// <summary>How much longer a walk is acceptable for the preferences. Defaults to <c>Balanced</c>.</summary>
+    [EnumDataType(typeof(RoutePriority))]
+    public RoutePriority Priority { get; init; } = RoutePriority.Balanced;
+
+    /// <summary>
+    /// Any combination of <c>Brighter</c>, <c>Quieter</c>, <c>Shadier</c>, <c>Safer</c>, <c>Flatter</c>,
+    /// <c>StepFree</c>. Empty (the default) yields the fastest route.
+    /// </summary>
+    public RoutePreference[] Preferences { get; init; } = [];
+
+    public RouteOptions ToOptions() => new(Priority, Preferences);
 }
 
 /// <summary>A WGS84 coordinate.</summary>
@@ -26,22 +36,4 @@ public sealed record CoordinateDto
     public required double? Longitude { get; init; }
 
     public GeoPoint ToDomain() => new(Latitude!.Value, Longitude!.Value);
-}
-
-/// <summary>Route preferences; each one is <c>Off</c>, <c>Low</c>, <c>Medium</c> or <c>High</c>.</summary>
-public sealed record PreferencesDto
-{
-    [EnumDataType(typeof(PreferenceLevel))]
-    public PreferenceLevel Lighting { get; init; } = PreferenceLevel.Off;
-
-    [EnumDataType(typeof(PreferenceLevel))]
-    public PreferenceLevel Shade { get; init; } = PreferenceLevel.Off;
-
-    [EnumDataType(typeof(PreferenceLevel))]
-    public PreferenceLevel Quiet { get; init; } = PreferenceLevel.Off;
-
-    [EnumDataType(typeof(PreferenceLevel))]
-    public PreferenceLevel Safety { get; init; } = PreferenceLevel.Off;
-
-    public RoutePreferences ToDomain() => new(Lighting, Shade, Quiet, Safety);
 }

@@ -9,13 +9,16 @@ namespace TrentoAmodo.Api.Controllers;
 [Route("[controller]")]
 public sealed class RoutesController(PlanRouteHandler planRoute) : ControllerBase
 {
-    /// <summary>Plans a walking route between two points, honoring the given preferences.</summary>
-    /// <response code="200">The route, as a GeoJSON Feature.</response>
+    /// <summary>
+    /// Plans a walking route between two points, honoring the given priority and preferences, with up to two
+    /// distinct alternatives (the fastest route among them) to compare against.
+    /// </summary>
+    /// <response code="200">The routes, as a GeoJSON FeatureCollection, the suggested one first.</response>
     /// <response code="400">Invalid request.</response>
     /// <response code="404">No walkable route connects the two points.</response>
     /// <response code="422">Origin or destination is outside the service area (Trento).</response>
     [HttpPost]
-    [ProducesResponseType<RouteFeature>(StatusCodes.Status200OK, "application/geo+json", "application/json")]
+    [ProducesResponseType<RouteFeatureCollection>(StatusCodes.Status200OK, "application/geo+json", "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
@@ -24,13 +27,13 @@ public sealed class RoutesController(PlanRouteHandler planRoute) : ControllerBas
         var command = new PlanRouteCommand(
             request.Origin.ToDomain(),
             request.Destination.ToDomain(),
-            request.Preferences.ToDomain());
+            request.ToOptions());
 
         var result = await planRoute.HandleAsync(command, cancellationToken);
 
         return result switch
         {
-            PlanRouteResult.Found found => Ok(RouteFeature.From(found.Route)),
+            PlanRouteResult.Found found => Ok(RouteFeatureCollection.From(found.Routes)),
             PlanRouteResult.OutsideServiceArea outside => Problem(
                 statusCode: StatusCodes.Status422UnprocessableEntity,
                 title: "Outside the service area",
