@@ -166,9 +166,39 @@ systemd doesn't fail to load it if this step hasn't run yet — matching the
 "keep restarting" behavior from step 4.)
 
 The file is owned by `tam-deploy`, not `root`: the deploy workflow (running
-as `tam-deploy` over SSH) reads it to apply migrations before each release
+as `tam-deploy` over SSH) reads it to apply migrations and routing data before each release
 (see below). This doesn't widen the secret's exposure — `tam-deploy` already
 controls the systemd service that reads this same value on every restart.
+
+## 10. Install PostGIS and pgRouting
+
+Walking routes are computed in the database with pgRouting, on top of PostGIS.
+Ubuntu 24.04 ships PostgreSQL 16 with PostGIS 3.4 and pgRouting 3.6.1, the same
+versions as the local `docker-compose.yml` image (`pgrouting/pgrouting:16-3.4-3.6.1`).
+Keep the two aligned: the routing dataset is built locally and restored here as-is.
+
+```sh
+apt install -y postgresql-16-postgis-3 postgresql-16-pgrouting
+```
+
+Then create the extensions in the app database. This needs a superuser (neither
+extension is "trusted", so the `trento_amodo` role can't create them itself):
+
+```sh
+sudo -u postgres psql -d trento_amodo -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+sudo -u postgres psql -d trento_amodo -c "CREATE EXTENSION IF NOT EXISTS pgrouting;"
+```
+
+Check the installed versions:
+
+```sh
+sudo -u postgres psql -d trento_amodo -c "SELECT extname, extversion FROM pg_extension WHERE extname IN ('postgis', 'pgrouting');"
+```
+
+Expected: `postgis 3.4.x` and `pgrouting 3.6.1`. Nothing else is needed: the next
+deploy restores the routing dataset automatically (see below). Until this step is
+done, any deploy fails at the routing step, before the new release is swapped in,
+so the previous release keeps running.
 
 ## Migrations run automatically on deploy
 
@@ -177,6 +207,30 @@ migrations bundle (no .NET SDK needed on the server) and runs it against
 `/etc/trento-amodo-api/environment`'s connection string before swapping in
 the new release. It's safe on every push to `main`, migration or not — EF
 Core skips what's already applied.
+
+## Routing data is restored automatically on deploy
+
+The pedestrian routing graph (schema `routing`) is built locally from `data/` by
+`etl/build.sh` and committed as `db/routing/routing-data.sql.gz`, together with the
+hand-written SQL functions in `db/routing/functions.sql`. On every deploy, right
+after the migrations, the workflow uploads both and runs
+`deploy/apply-routing-data.sh` with the same connection string:
+
+- the dataset is restored only if its SHA-256 differs from the one recorded in
+  `routing.dataset_meta`, otherwise only the functions are re-applied;
+- dataset and functions are applied in a single transaction, so the running API
+  sees either the old routing data or the new one, never a partial restore.
+
+The `routing` schema belongs to this process, not to EF Core: never change it by
+hand or through migrations. To update the routing data, rebuild it locally and
+push (see the README).
+
+To force a full restore on the next deploy (e.g. after a manual change), clear the
+recorded hash:
+
+```sh
+sudo -u postgres psql -d trento_amodo -c "TRUNCATE routing.dataset_meta;"
+```
 
 ## Accessing the staging DB from your IDE
 
