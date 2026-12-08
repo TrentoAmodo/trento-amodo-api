@@ -1,10 +1,5 @@
 @TrentoAmodo.Api_HostAddress = http://localhost:5121
 
-GET {{TrentoAmodo.Api_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
-
 # Fastest walking route: Piazza Duomo -> MUSE
 POST {{TrentoAmodo.Api_HostAddress}}/routes
 Content-Type: application/json

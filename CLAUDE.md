@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-ASP.NET Core Web API (controller-based) targeting .NET 10, backed by Postgres (EF Core for the app schema, PostGIS + pgRouting for routing). The first real feature is preference-aware walking route planning (`POST /routes`). No authentication yet. The template's `WeatherForecastController` is still there.
+ASP.NET Core Web API (controller-based) targeting .NET 10, backed by Postgres (EF Core for the app schema, PostGIS + pgRouting for routing). The first real feature is preference-aware walking route planning (`POST /routes`). No authentication yet.
 
 ## Commands
 
