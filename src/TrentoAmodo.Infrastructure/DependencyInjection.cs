@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TrentoAmodo.Application.Geocoding;
 using TrentoAmodo.Application.Routing;
+using TrentoAmodo.Infrastructure.Geocoding;
 using TrentoAmodo.Infrastructure.Persistence;
 using TrentoAmodo.Infrastructure.Routing;
 
@@ -16,6 +18,8 @@ public static class DependencyInjection
         // Raw Npgsql access for the pgRouting queries, which EF Core can't express.
         services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
         services.AddScoped<IPathFinder, PgRoutingPathFinder>();
+        // Singleton: only read once, by the singleton AddressIndexProvider.
+        services.AddSingleton<IAddressCatalog, PostgresAddressCatalog>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>("database");
