@@ -13,6 +13,7 @@ public static class DependencyInjection
         // The address index is built once and shared by every request.
         services.AddSingleton<AddressIndexProvider>();
         services.AddScoped<SearchAddressesHandler>();
+        services.AddScoped<FindNearestAddressHandler>();
 
         return services;
     }
