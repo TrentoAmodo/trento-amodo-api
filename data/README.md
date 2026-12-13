@@ -96,6 +96,8 @@ A single feature: the boundary of the municipality of Trento (Multipolygon, 157.
 | url | 26,380 | Query fragment (codiceVia, numeroCivico, barraCivico), not a complete URL |
 | sobborgo | 26,380 | Hamlet (16 values: Trento 12,028, Gardolo 2,628, Cognola 2,375, Mattarello 1,487, Meano 1,339, Povo 1,320, Villazzano 1,245, Sopramonte 1,179, Ravina 699, Sardagna 507, Cadine 437, Romagnano 391, Villamontagna 282, Montevaccino 165, Baselga del Bondone 152, Vigolo Baselga 146) |
 
+Street names (`desvia`) are the official ones, all caps and often abbreviated: 236 names contain abbreviations, such as initials of first names ("PIAZZA C. BATTISTI"), street types ("P.ZZA", "P.TTA", "VIC.", "STR.", "P.GGIO") and other words ("F.LLI", "DIR."). "S." stands both for "San"/"Santa" ("PIAZZA S. MARIA MAGGIORE") and for an initial ("PIAZZA S. PELLICO"). Accents are written as apostrophes ("LOCALITA'"), and some names contain numbers ("VIA 4 NOVEMBRE", "P.TTA DUE SETTEMBRE 1943"). No full-name street directory is available. Used by the address search (`etl/build-geocoding.sh`).
+
 ### 2.5 incidents (incidents.gpkg)
 
 16,685 incidents (points) between 2002 and 2020, all inside the boundary.

@@ -1,3 +1,5 @@
+using TrentoAmodo.Domain.Geography;
+
 namespace TrentoAmodo.Domain.Routing;
 
 /// <summary>What a segment is, as walked.</summary>

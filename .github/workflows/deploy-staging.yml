@@ -10,7 +10,7 @@ env:
   DEPLOY_USER: tam-deploy
   DEPLOY_BASE_PATH: /var/www/trento-amodo-api
   SERVICE_NAME: trento-amodo-api
-  ROUTING_BUNDLE: trento-amodo-routing
+  DATASETS_BUNDLE: trento-amodo-datasets
 
 jobs:
   deploy:
@@ -62,20 +62,21 @@ jobs:
       - name: Create release archive
         run: tar -czf "${{ env.ARTIFACT_NAME }}" -C publish .
 
-      # The routing dataset is built locally (etl/build.sh) and versioned; here it's only shipped and
-      # restored. See deploy/apply-routing-data.sh.
-      - name: Bundle routing data
+      # The routing and geocoding datasets are built locally (etl/build.sh, etl/build-geocoding.sh) and
+      # versioned; here they're only shipped and restored. See deploy/apply-dataset.sh.
+      - name: Bundle datasets
         run: |
-          mkdir -p "${{ env.ROUTING_BUNDLE }}"
-          cp deploy/apply-routing-data.sh db/routing/routing-data.sql.gz db/routing/functions.sql "${{ env.ROUTING_BUNDLE }}/"
+          mkdir -p "${{ env.DATASETS_BUNDLE }}"
+          cp deploy/apply-dataset.sh db/routing/routing-data.sql.gz db/routing/functions.sql \
+            db/geocoding/geocoding-data.sql.gz "${{ env.DATASETS_BUNDLE }}/"
 
-      - name: Upload archive, migrations bundle and routing data to staging server
+      - name: Upload archive, migrations bundle and datasets to staging server
         uses: appleboy/scp-action@v1
         with:
           host: ${{ secrets.T55_STAGING_DEPLOY_HOST }}
           username: ${{ env.DEPLOY_USER }}
           key: ${{ secrets.T55_STAGING_DEPLOY_KEY }}
-          source: "${{ env.ARTIFACT_NAME }},efbundle,${{ env.ROUTING_BUNDLE }}"
+          source: "${{ env.ARTIFACT_NAME }},efbundle,${{ env.DATASETS_BUNDLE }}"
           target: /tmp
 
       - name: Release on staging server
@@ -96,10 +97,12 @@ jobs:
             /tmp/efbundle --connection "$CONNECTION_STRING"
             rm -f /tmp/efbundle
 
-            ROUTING_DIR="/tmp/${{ env.ROUTING_BUNDLE }}"
-            bash "$ROUTING_DIR/apply-routing-data.sh" "$CONNECTION_STRING" \
-              "$ROUTING_DIR/routing-data.sql.gz" "$ROUTING_DIR/functions.sql"
-            rm -rf "$ROUTING_DIR"
+            DATASETS_DIR="/tmp/${{ env.DATASETS_BUNDLE }}"
+            bash "$DATASETS_DIR/apply-dataset.sh" "$CONNECTION_STRING" routing \
+              "$DATASETS_DIR/routing-data.sql.gz" "$DATASETS_DIR/functions.sql"
+            bash "$DATASETS_DIR/apply-dataset.sh" "$CONNECTION_STRING" geocoding \
+              "$DATASETS_DIR/geocoding-data.sql.gz"
+            rm -rf "$DATASETS_DIR"
 
             mkdir -p "$RELEASE_DIR"
             tar -xzf "/tmp/${{ env.ARTIFACT_NAME }}" -C "$RELEASE_DIR"

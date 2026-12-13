@@ -166,7 +166,7 @@ systemd doesn't fail to load it if this step hasn't run yet — matching the
 "keep restarting" behavior from step 4.)
 
 The file is owned by `tam-deploy`, not `root`: the deploy workflow (running
-as `tam-deploy` over SSH) reads it to apply migrations and routing data before each release
+as `tam-deploy` over SSH) reads it to apply migrations and datasets before each release
 (see below). This doesn't widen the secret's exposure — `tam-deploy` already
 controls the systemd service that reads this same value on every restart.
 
@@ -208,28 +208,33 @@ migrations bundle (no .NET SDK needed on the server) and runs it against
 the new release. It's safe on every push to `main`, migration or not — EF
 Core skips what's already applied.
 
-## Routing data is restored automatically on deploy
+## Datasets are restored automatically on deploy
 
-The pedestrian routing graph (schema `routing`) is built locally from `data/` by
-`etl/build.sh` and committed as `db/routing/routing-data.sql.gz`, together with the
-hand-written SQL functions in `db/routing/functions.sql`. On every deploy, right
-after the migrations, the workflow uploads both and runs
-`deploy/apply-routing-data.sh` with the same connection string:
+Two schemas are built locally from `data/` and committed as versioned datasets:
 
-- the dataset is restored only if its SHA-256 differs from the one recorded in
-  `routing.dataset_meta`, otherwise only the functions are re-applied;
+- `routing` (pedestrian routing graph): built by `etl/build.sh` into
+  `db/routing/routing-data.sql.gz`, together with the hand-written SQL functions in
+  `db/routing/functions.sql`;
+- `geocoding` (streets and house numbers for address search): built by
+  `etl/build-geocoding.sh` into `db/geocoding/geocoding-data.sql.gz`.
+
+On every deploy, right after the migrations, the workflow uploads them and runs
+`deploy/apply-dataset.sh` once per schema with the same connection string:
+
+- a dataset is restored only if its SHA-256 differs from the one recorded in
+  `<schema>.dataset_meta`, otherwise only its functions (if any) are re-applied;
 - dataset and functions are applied in a single transaction, so the running API
-  sees either the old routing data or the new one, never a partial restore.
+  sees either the old data or the new one, never a partial restore.
 
-The `routing` schema belongs to this process, not to EF Core: never change it by
-hand or through migrations. To update the routing data, rebuild it locally and
-push (see the README).
+These schemas belong to this process, not to EF Core: never change them by hand or
+through migrations. To update the data, rebuild it locally and push (see the README).
 
 To force a full restore on the next deploy (e.g. after a manual change), clear the
 recorded hash:
 
 ```sh
 sudo -u postgres psql -d trento_amodo -c "TRUNCATE routing.dataset_meta;"
+sudo -u postgres psql -d trento_amodo -c "TRUNCATE geocoding.dataset_meta;"
 ```
 
 ## Accessing the staging DB from your IDE

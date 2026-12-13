@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Npgsql;
 using TrentoAmodo.Application.Routing;
+using TrentoAmodo.Domain.Geography;
 using TrentoAmodo.Domain.Routing;
 
 namespace TrentoAmodo.Infrastructure.Routing;
