@@ -53,6 +53,8 @@ It returns up to 3 distinct routes as a GeoJSON FeatureCollection, the suggested
 
 Matching is tolerant on form and strict on content: case, accents, punctuation, commas, street-type abbreviations (`P.ZZA`, `VIC.`), initials in official names (`C.` for "Cesare"), number words ("quattro novembre"), house number suffixes (`12a`, `12/a`, `12 A`, `2/1`), hamlets, postal codes and small typos don't hide a match, but every significant word of the query must match the street name, so unrelated streets never show up. Typos are a fallback, used only when nothing matches exactly. The rules live in `src/TrentoAmodo.Domain/Geocoding` and are covered by the domain tests.
 
+`GET /addresses/reverse?lat=<lat>&lon=<lon>&maxDistance=<meters, up to 500, default 100>` is the reverse lookup, e.g. to name the user's current position: it returns the closest house number (same attributes, plus `distanceMeters`), 404 when none is within the radius, 422 outside Trento.
+
 - `etl/build-geocoding.sh` loads the two layers (same GDAL container as the routing ETL, no LiDAR needed), builds the `geocoding` schema (`etl/sql/geocoding/10_addresses.sql`) and exports it to `db/geocoding/geocoding-data.sql.gz`. Run it whenever those layers or the SQL change, and commit the file with the changes that produced it.
 - To load the committed dataset into your local database without rebuilding it: `docker compose exec -T postgres sh -c 'gunzip -c /db/geocoding/geocoding-data.sql.gz | psql -q -U $POSTGRES_USER -d $POSTGRES_DB'`.
 - The API loads the whole directory in memory on the first search (a few MB); restart it after reloading the dataset. On deploy, the dataset is restored on staging only if it changed (see `deploy/SERVER_SETUP.md`).

@@ -43,7 +43,7 @@ FROM geocoding_staging.house_numbers h
 CROSS JOIN LATERAL (SELECT ST_Force2D(h.geom)::geometry(Point, 25832) AS geom) p;
 
 CREATE INDEX house_numbers_street_idx ON geocoding.house_numbers (street_code);
--- For the nearest-house-number lookup (reverse geocoding, TA-44).
+-- For spatial queries on the dataset (the API does its lookups in memory).
 CREATE INDEX house_numbers_geom_idx ON geocoding.house_numbers USING gist (geom);
 
 -- 2. Streets ------------------------------------------------------------------------------------
