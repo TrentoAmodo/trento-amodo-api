@@ -136,6 +136,52 @@ public class AddressIndexTests
         Assert.Single(Index.Search("via ro", limit: 1));
     }
 
+    [Fact]
+    public void Nearest_finds_the_house_number_at_the_point()
+    {
+        var target = Index.Search("via brenz 1").First().HouseNumber!;
+
+        var nearest = Assert.IsType<NearestAddress>(Index.Nearest(target.Location));
+
+        Assert.Equal(target, nearest.HouseNumber);
+        Assert.Equal("VIA BRENZ", nearest.Street.Name);
+        Assert.Equal("Via Brenz 1, 38123 Trento (Povo)", nearest.Label);
+        Assert.Equal(0, nearest.DistanceMeters, precision: 3);
+    }
+
+    [Fact]
+    public void Nearest_finds_the_closest_house_number_a_few_meters_away()
+    {
+        var target = Index.Search("via roma 18").First().HouseNumber!;
+        // About 20 m north of the entrance: still closer to it than to any other house number.
+        var point = new GeoPoint(target.Location.Latitude + 0.00018, target.Location.Longitude);
+
+        var nearest = Assert.IsType<NearestAddress>(Index.Nearest(point));
+
+        Assert.Equal(target, nearest.HouseNumber);
+        Assert.InRange(nearest.DistanceMeters, 19, 21);
+    }
+
+    [Fact]
+    public void Nearest_returns_nothing_beyond_the_maximum_distance()
+    {
+        var target = Index.Search("via roma 18").First().HouseNumber!;
+        var point = new GeoPoint(target.Location.Latitude - 0.01, target.Location.Longitude - 0.01);
+
+        Assert.Null(Index.Nearest(point));
+        Assert.Null(Index.Nearest(point, maxDistanceMeters: 50));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(AddressIndex.MaxNearestDistanceMeters + 1)]
+    [InlineData(double.NaN)]
+    public void Nearest_rejects_an_invalid_maximum_distance(double maxDistanceMeters)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Index.Nearest(new GeoPoint(46, 11), maxDistanceMeters));
+    }
+
     private static AddressIndex BuildIndex()
     {
         var streets = new List<Street>();

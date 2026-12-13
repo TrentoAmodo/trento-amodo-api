@@ -1,8 +1,10 @@
+using TrentoAmodo.Domain.Geography;
+
 namespace TrentoAmodo.Domain.Geocoding;
 
 /// <summary>
-/// Forward geocoding over the official street directory and house numbers: turns free text into ranked
-/// address candidates.
+/// Geocoding over the official street directory and house numbers: turns free text into ranked address
+/// candidates (<see cref="Search"/>), and a point into the closest house number (<see cref="Nearest"/>).
 /// </summary>
 /// <remarks>
 /// The query is read in every plausible way (with or without a house number, with or without a hamlet,
@@ -17,6 +19,14 @@ public sealed class AddressIndex
 {
     public const int DefaultLimit = 5;
     public const int MaxLimit = 20;
+
+    /// <summary>
+    /// Default search radius of <see cref="Nearest"/>: wide enough for the inaccuracy of a phone's position,
+    /// narrow enough not to name an address the user isn't at.
+    /// </summary>
+    public const double DefaultNearestDistanceMeters = 100;
+
+    public const double MaxNearestDistanceMeters = 500;
 
     // Below this the candidate is noise, whatever the others score.
     private const double MinScore = 0.5;
@@ -41,6 +51,8 @@ public sealed class AddressIndex
     private static readonly HashSet<string> Fillers = new(StringComparer.Ordinal) { Municipality, "tn", "italia", "italy" };
 
     private readonly List<IndexedStreet> _streets;
+    private readonly Dictionary<int, Street> _streetsByCode;
+    private readonly List<HouseNumber> _houseNumbers;
     private readonly List<(string[] Tokens, string Hamlet)> _hamletPhrases;
 
     public AddressIndex(IEnumerable<Street> streets, IEnumerable<HouseNumber> houseNumbers)
@@ -53,7 +65,12 @@ public sealed class AddressIndex
             .Select(s => new IndexedStreet(s, new StreetName(s.Name), numbersByStreet.GetValueOrDefault(s.Code) ?? []))
             .ToList();
 
-        HouseNumberCount = numbersByStreet.Values.Sum(list => list.Count);
+        _streetsByCode = _streets.ToDictionary(s => s.Street.Code, s => s.Street);
+        _houseNumbers = numbersByStreet
+            .Where(entry => _streetsByCode.ContainsKey(entry.Key))
+            .SelectMany(entry => entry.Value)
+            .ToList();
+        HouseNumberCount = _houseNumbers.Count;
 
         // "Trento" is the municipality as a whole when typed, not the hamlet of the city centre.
         _hamletPhrases = _streets
@@ -122,6 +139,41 @@ public sealed class AddressIndex
             .ThenBy(m => m.Label, StringComparer.Ordinal)
             .Take(limit)
             .ToList();
+    }
+
+    /// <summary>Finds the house number closest to <paramref name="point"/> (reverse geocoding).</summary>
+    /// <param name="point">Where the user is.</param>
+    /// <param name="maxDistanceMeters">
+    /// Search radius, greater than 0 and at most <see cref="MaxNearestDistanceMeters"/>.
+    /// </param>
+    /// <returns>The closest house number, or null when none is within the radius.</returns>
+    public NearestAddress? Nearest(GeoPoint point, double maxDistanceMeters = DefaultNearestDistanceMeters)
+    {
+        if (double.IsNaN(maxDistanceMeters) || maxDistanceMeters <= 0 || maxDistanceMeters > MaxNearestDistanceMeters)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maxDistanceMeters), maxDistanceMeters,
+                $"The distance must be greater than 0 and at most {MaxNearestDistanceMeters} m.");
+        }
+
+        // A linear scan: tens of thousands of points take well under a millisecond.
+        HouseNumber? closest = null;
+        var closestDistance = double.MaxValue;
+        foreach (var houseNumber in _houseNumbers)
+        {
+            var distance = point.DistanceMetersTo(houseNumber.Location);
+            if (distance < closestDistance)
+            {
+                closest = houseNumber;
+                closestDistance = distance;
+            }
+        }
+
+        if (closest is null || closestDistance > maxDistanceMeters)
+            return null;
+
+        var street = _streetsByCode[closest.StreetCode];
+        return new NearestAddress(street, closest, AddressLabel.Format(street, closest), closestDistance);
     }
 
     private static (AddressMatch Match, bool Fuzzy)? Resolve(IndexedStreet street, Reading reading, bool typeAhead)

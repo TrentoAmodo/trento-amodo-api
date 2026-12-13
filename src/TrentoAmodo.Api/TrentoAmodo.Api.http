@@ -51,3 +51,13 @@ GET {{TrentoAmodo.Api_HostAddress}}/addresses/search?q=piazza cesare battisti
 GET {{TrentoAmodo.Api_HostAddress}}/addresses/search?q=via brenz 1 povo&limit=10
 
 ###
+
+# Reverse geocoding: closest house number to a point (e.g. the user's current position), near Piazza Duomo
+GET {{TrentoAmodo.Api_HostAddress}}/addresses/reverse?lat=46.0674&lon=11.1211
+
+###
+
+# Reverse geocoding: wider search radius (meters, up to 500)
+GET {{TrentoAmodo.Api_HostAddress}}/addresses/reverse?lat=46.0674&lon=11.1211&maxDistance=300
+
+###
