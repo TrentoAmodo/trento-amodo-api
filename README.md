@@ -16,6 +16,8 @@ ASP.NET Core Web API for the TrentoAmodo project.
 - From `src/TrentoAmodo.Api/`: `dotnet run`
 - HTTP only (port 5121): add `--launch-profile http`
 
+Tests: `dotnet test` from the repo root (domain unit tests in `tests/TrentoAmodo.Domain.Tests`).
+
 ## Local services
 
 Local development dependencies (Postgres, and future services such as cache or search) run via Docker Compose.
@@ -44,6 +46,16 @@ Try it from Swagger (`/swagger`) or with `TrentoAmodo.Api.http`. `POST /routes` 
 - `preferences`: any combination of `Brighter` (street lamps), `Quieter` (acoustic zoning, busy roads), `Shadier` (trees), `Safer` (road incidents, busy roads), `Flatter` (less climbing), `StepFree` (no stairs or barriers, gentle slopes, smooth surfaces; applies whatever the priority).
 
 It returns up to 3 distinct routes as a GeoJSON FeatureCollection, the suggested one first (the others: the fastest route, a more comfortable trade-off, or one preference at a time). Each route has its length, slope-aware walking time, ascent/descent, the difference from the fastest route, the share satisfying each preference (with data coverage), warnings (e.g. stairs that couldn't be avoided) and its segments.
+
+## Address search (geocoding)
+
+`GET /addresses/search?q=<text>&limit=<1-20, default 5>` turns what the user typed into ranked address candidates, so the frontend can geocode origin and destination before calling `POST /routes`. It searches the official house numbers and street directory of Trento (`data/civic.gpkg`, `data/streets.gpkg`) and returns, for each candidate, WGS84 coordinates, the match type (`Exact` house number, `NumberOnly` when the suffix differs, `Street` when no number was requested or it doesn't exist), a 0-1 score, a readable label ("Piazza C. Battisti 12, 38122 Trento") and the official attributes (street code and name, house number, postal code, hamlet). Text is Italian only; places that aren't addresses (POIs) are not covered.
+
+Matching is tolerant on form and strict on content: case, accents, punctuation, commas, street-type abbreviations (`P.ZZA`, `VIC.`), initials in official names (`C.` for "Cesare"), number words ("quattro novembre"), house number suffixes (`12a`, `12/a`, `12 A`, `2/1`), hamlets, postal codes and small typos don't hide a match, but every significant word of the query must match the street name, so unrelated streets never show up. Typos are a fallback, used only when nothing matches exactly. The rules live in `src/TrentoAmodo.Domain/Geocoding` and are covered by the domain tests.
+
+- `etl/build-geocoding.sh` loads the two layers (same GDAL container as the routing ETL, no LiDAR needed), builds the `geocoding` schema (`etl/sql/geocoding/10_addresses.sql`) and exports it to `db/geocoding/geocoding-data.sql.gz`. Run it whenever those layers or the SQL change, and commit the file with the changes that produced it.
+- To load the committed dataset into your local database without rebuilding it: `docker compose exec -T postgres sh -c 'gunzip -c /db/geocoding/geocoding-data.sql.gz | psql -q -U $POSTGRES_USER -d $POSTGRES_DB'`.
+- The API loads the whole directory in memory on the first search (a few MB); restart it after reloading the dataset. On deploy, the dataset is restored on staging only if it changed (see `deploy/SERVER_SETUP.md`).
 
 ## Database (EF Core)
 

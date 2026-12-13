@@ -36,3 +36,18 @@ Content-Type: application/json
 }
 
 ###
+
+# Address search: house number with suffix, any formatting
+GET {{TrentoAmodo.Api_HostAddress}}/addresses/search?q=Via Belenzani, 12/a
+
+###
+
+# Address search: abbreviated official name ("PIAZZA C. BATTISTI"), full name typed
+GET {{TrentoAmodo.Api_HostAddress}}/addresses/search?q=piazza cesare battisti
+
+###
+
+# Address search: house number in a hamlet, more candidates
+GET {{TrentoAmodo.Api_HostAddress}}/addresses/search?q=via brenz 1 povo&limit=10
+
+###

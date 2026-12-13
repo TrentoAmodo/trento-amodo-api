@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TrentoAmodo.Domain.Geography;
 using TrentoAmodo.Domain.Routing;
 using RouteOptions = TrentoAmodo.Domain.Routing.RouteOptions;
 
