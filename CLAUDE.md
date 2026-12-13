@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-ASP.NET Core Web API (controller-based) targeting .NET 10, backed by Postgres (EF Core for the app schema, PostGIS + pgRouting for routing). The first real feature is preference-aware walking route planning (`POST /routes`). No authentication yet.
+ASP.NET Core Web API (controller-based) targeting .NET 10, backed by Postgres (EF Core for the app schema, PostGIS + pgRouting for routing). Features: preference-aware walking route planning (`POST /routes`) and address search over the official house numbers (`GET /addresses/search`). No authentication yet.
 
 ## Commands
 
@@ -14,8 +14,9 @@ The repo root holds `TrentoAmodo.Api.slnx`, the solution file (the new XML-based
 - Run (default profile, HTTPS + HTTP, ports 7288/5121): `dotnet run --project src/TrentoAmodo.Api` (from repo root) or `dotnet run` (from `src/TrentoAmodo.Api/`)
 - Run (HTTP only, port 5121): add `--launch-profile http`
 - Restore packages: `dotnet restore`
+- Test: `dotnet test` (from repo root)
 
-There are no test projects and no lint/format configs in the repo yet.
+Tests: `tests/TrentoAmodo.Domain.Tests` (xUnit) covers the domain (so far the geocoding rules). No lint/format configs in the repo yet.
 
 ## Architecture
 
@@ -25,7 +26,12 @@ Routing:
 - `Domain/Routing` — `RouteOptions` (priority + preferences), `CostWeightPolicy` (the business rule mapping options to path-finding penalties), `RouteAlternatives` (which alternative routes to compute), `RouteAssessment` (preference satisfaction and warnings), `Route` (stitches segments, totals, similarity), `ServiceArea` (Trento bounds).
 - `Application/Routing` — `PlanRouteHandler` use case (computes the candidates, drops similar routes, compares to the fastest) and the `IPathFinder` port.
 - `Infrastructure/Routing/PgRoutingPathFinder` — calls the `routing.plan_route` SQL function (`db/routing/functions.sql`), which applies the weights it receives and never decides them. The graph is directed: the base cost is the slope-aware walking time (Tobler) in the direction of travel.
-- The `routing` schema is not managed by EF Core: it's built locally by `etl/build.sh` from `data/`, committed as `db/routing/routing-data.sql.gz`, and restored on staging by `deploy/apply-routing-data.sh` during deploy. Local Postgres must stay version-aligned with staging (PG 16, PostGIS 3.4, pgRouting 3.6.1).
+- The `routing` schema is not managed by EF Core: it's built locally by `etl/build.sh` from `data/`, committed as `db/routing/routing-data.sql.gz`, and restored on staging by `deploy/apply-dataset.sh` during deploy. Local Postgres must stay version-aligned with staging (PG 16, PostGIS 3.4, pgRouting 3.6.1).
+
+Geocoding:
+- `Domain/Geocoding` — `AddressIndex` (search: reads the query in every plausible way — house number and suffix, hamlet, postal code, "Trento" — and ranks candidates), `StreetName` (the matching rule: every significant query word must match a word of the official name; initials alone never match; typos and complete-word prefixes are a fallback), `AddressText` (normalization shared by data and query: case, accents, punctuation, abbreviations, number words), `AddressLabel` (readable labels from the all-caps official names), `Street`/`HouseNumber`/`AddressMatch`. `Domain/Geography/GeoPoint` is shared with routing.
+- `Application/Geocoding` — `SearchAddressesHandler` use case, `IAddressCatalog` port, `AddressIndexProvider` (singleton: builds the index once from the catalog, in memory).
+- `Infrastructure/Geocoding/PostgresAddressCatalog` — reads the `geocoding` schema (`streets`, `house_numbers`), which is built by `etl/build-geocoding.sh` (independent from the LiDAR), committed as `db/geocoding/geocoding-data.sql.gz` and restored on staging by `deploy/apply-dataset.sh`, like `routing`. `house_numbers.geom` has a GIST index for reverse geocoding (TA-44, not implemented yet).
 
 API project:
 - `Program.cs` — minimal hosting model entry point. Registers MVC controllers (`AddControllers`) and Swashbuckle (`AddSwaggerGen`/`UseSwagger`/`UseSwaggerUI`), with the Swagger UI exposed in every environment at `/swagger`.
