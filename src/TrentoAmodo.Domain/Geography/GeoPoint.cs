@@ -1,4 +1,4 @@
-namespace TrentoAmodo.Domain.Routing;
+namespace TrentoAmodo.Domain.Geography;
 
 /// <summary>A WGS84 (EPSG:4326) coordinate.</summary>
 public readonly record struct GeoPoint
