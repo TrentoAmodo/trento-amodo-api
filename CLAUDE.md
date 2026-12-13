@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-ASP.NET Core Web API (controller-based) targeting .NET 10, backed by Postgres (EF Core for the app schema, PostGIS + pgRouting for routing). Features: preference-aware walking route planning (`POST /routes`) and address search over the official house numbers (`GET /addresses/search`). No authentication yet.
+ASP.NET Core Web API (controller-based) targeting .NET 10, backed by Postgres (EF Core for the app schema, PostGIS + pgRouting for routing). Features: preference-aware walking route planning (`POST /routes`) and address search over the official house numbers (`GET /addresses/search`, and `GET /addresses/reverse` for the closest house number to a point). No authentication yet.
 
 ## Commands
 
@@ -29,9 +29,9 @@ Routing:
 - The `routing` schema is not managed by EF Core: it's built locally by `etl/build.sh` from `data/`, committed as `db/routing/routing-data.sql.gz`, and restored on staging by `deploy/apply-dataset.sh` during deploy. Local Postgres must stay version-aligned with staging (PG 16, PostGIS 3.4, pgRouting 3.6.1).
 
 Geocoding:
-- `Domain/Geocoding` — `AddressIndex` (search: reads the query in every plausible way — house number and suffix, hamlet, postal code, "Trento" — and ranks candidates), `StreetName` (the matching rule: every significant query word must match a word of the official name; initials alone never match; typos and complete-word prefixes are a fallback), `AddressText` (normalization shared by data and query: case, accents, punctuation, abbreviations, number words), `AddressLabel` (readable labels from the all-caps official names), `Street`/`HouseNumber`/`AddressMatch`. `Domain/Geography/GeoPoint` is shared with routing.
-- `Application/Geocoding` — `SearchAddressesHandler` use case, `IAddressCatalog` port, `AddressIndexProvider` (singleton: builds the index once from the catalog, in memory).
-- `Infrastructure/Geocoding/PostgresAddressCatalog` — reads the `geocoding` schema (`streets`, `house_numbers`), which is built by `etl/build-geocoding.sh` (independent from the LiDAR), committed as `db/geocoding/geocoding-data.sql.gz` and restored on staging by `deploy/apply-dataset.sh`, like `routing`. `house_numbers.geom` has a GIST index for reverse geocoding (TA-44, not implemented yet).
+- `Domain/Geocoding` — `AddressIndex` (`Search`: reads the query in every plausible way — house number and suffix, hamlet, postal code, "Trento" — and ranks candidates; `Nearest`: closest house number within a radius, by linear scan), `StreetName` (the matching rule: every significant query word must match a word of the official name; initials alone never match; typos and complete-word prefixes are a fallback), `AddressText` (normalization shared by data and query: case, accents, punctuation, abbreviations, number words), `AddressLabel` (readable labels from the all-caps official names), `Street`/`HouseNumber`/`AddressMatch`/`NearestAddress`. `Domain/Geography/GeoPoint` (with haversine distance) is shared with routing.
+- `Application/Geocoding` — `SearchAddressesHandler` and `FindNearestAddressHandler` use cases, `IAddressCatalog` port, `AddressIndexProvider` (singleton: builds the index once from the catalog, in memory).
+- `Infrastructure/Geocoding/PostgresAddressCatalog` — reads the `geocoding` schema (`streets`, `house_numbers`), which is built by `etl/build-geocoding.sh` (independent from the LiDAR), committed as `db/geocoding/geocoding-data.sql.gz` and restored on staging by `deploy/apply-dataset.sh`, like `routing`. Both lookups run on the in-memory index; `house_numbers.geom` keeps a GIST index for ad-hoc spatial queries.
 
 API project:
 - `Program.cs` — minimal hosting model entry point. Registers MVC controllers (`AddControllers`) and Swashbuckle (`AddSwaggerGen`/`UseSwagger`/`UseSwaggerUI`), with the Swagger UI exposed in every environment at `/swagger`.
