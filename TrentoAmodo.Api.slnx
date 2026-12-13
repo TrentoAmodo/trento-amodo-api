@@ -5,4 +5,7 @@
     <Project Path="src/TrentoAmodo.Domain/TrentoAmodo.Domain.csproj" />
     <Project Path="src/TrentoAmodo.Infrastructure/TrentoAmodo.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TrentoAmodo.Domain.Tests/TrentoAmodo.Domain.Tests.csproj" />
+  </Folder>
 </Solution>
