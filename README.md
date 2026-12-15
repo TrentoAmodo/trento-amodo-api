@@ -79,6 +79,10 @@ After changing an entity, add a new migration with:
 dotnet tool run dotnet-ef migrations add <Name> --project src/TrentoAmodo.Infrastructure --startup-project src/TrentoAmodo.Api --output-dir Persistence/Migrations
 ```
 
+### CORS (browser clients)
+
+Native mobile builds of the Flutter app are not subject to CORS; Flutter Web (`flutter run -d chrome`) is, since it runs in a browser on `http://localhost:<random port>`. Any `localhost` origin is allowed in Development and on staging (`Cors:AllowLoopbackOrigins`); other origins must be listed in `Cors:AllowedOrigins` (on staging, as `Cors__AllowedOrigins__0=...` in `/etc/trento-amodo-api/environment`).
+
 ### Checking DB connectivity
 
 `GET /health` runs a real query against the database and returns `Healthy`/`Unhealthy`. Use it to verify the DB connection both locally and in staging, with the same tool.

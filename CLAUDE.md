@@ -35,8 +35,9 @@ Geocoding:
 
 API project:
 - `Program.cs` — minimal hosting model entry point. Registers MVC controllers (`AddControllers`) and Swashbuckle (`AddSwaggerGen`/`UseSwagger`/`UseSwaggerUI`), with the Swagger UI exposed in every environment at `/swagger`.
+- `Cors/` — `AddClientCors`: CORS for browser clients such as Flutter Web (native mobile apps are not subject to CORS). `Cors:AllowedOrigins` lists exact origins; `Cors:AllowLoopbackOrigins` also allows any `localhost` origin on any port (enabled in Development and in `appsettings.Staging.json`, for Flutter Web dev servers).
 - `Controllers/` — one controller per route group, following standard ASP.NET Core MVC conventions (`[ApiController]`, `[Route("[controller]")]`).
-- `appsettings.json` / `appsettings.Development.json` — standard layered configuration; `ConnectionStrings:Default` points at Postgres (override locally in the gitignored `appsettings.Development.Local.json`).
+- `appsettings.json` / `appsettings.Development.json` / `appsettings.Staging.json` — standard layered configuration; `ConnectionStrings:Default` points at Postgres (override locally in the gitignored `appsettings.Development.Local.json`).
 - `Properties/launchSettings.json` — defines two launch profiles, `http` and `https`, used by `dotnet run --launch-profile <name>`.
 - `TrentoAmodo.Api.http` — manual HTTP request file (usable with the VS Code/Rider HTTP client) for exercising endpoints during development.
 

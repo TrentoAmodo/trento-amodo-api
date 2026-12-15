@@ -165,6 +165,14 @@ maps a nested config key from an environment variable. The unit file's
 systemd doesn't fail to load it if this step hasn't run yet — matching the
 "keep restarting" behavior from step 4.)
 
+The same file can carry other server-specific settings. For example, to let a
+browser client hosted on another origin call the API (CORS; localhost origins
+are already allowed on staging by `appsettings.Staging.json`):
+
+```sh
+Cors__AllowedOrigins__0=https://app.example.com
+```
+
 The file is owned by `tam-deploy`, not `root`: the deploy workflow (running
 as `tam-deploy` over SSH) reads it to apply migrations and datasets before each release
 (see below). This doesn't widen the secret's exposure — `tam-deploy` already
