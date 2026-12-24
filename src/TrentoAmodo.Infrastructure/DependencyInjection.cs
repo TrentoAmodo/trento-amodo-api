@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TrentoAmodo.Application.Accounts;
+using TrentoAmodo.Infrastructure.Accounts;
 using TrentoAmodo.Application.Geocoding;
 using TrentoAmodo.Application.Routing;
 using TrentoAmodo.Infrastructure.Geocoding;
@@ -20,6 +22,10 @@ public static class DependencyInjection
         services.AddScoped<IPathFinder, PgRoutingPathFinder>();
         // Singleton: only read once, by the singleton AddressIndexProvider.
         services.AddSingleton<IAddressCatalog, PostgresAddressCatalog>();
+
+        services.AddScoped<IAccountStore, EfAccountStore>();
+        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>("database");

@@ -173,6 +173,16 @@ are already allowed on staging by `appsettings.Staging.json`):
 Cors__AllowedOrigins__0=https://app.example.com
 ```
 
+Password reset e-mails need an SMTP server (without it, no e-mail is sent):
+
+```sh
+Smtp__Host=smtp.example.com
+Smtp__Port=587
+Smtp__User=<user>
+Smtp__Password=<password>
+Smtp__From=no-reply@example.com
+```
+
 The file is owned by `tam-deploy`, not `root`: the deploy workflow (running
 as `tam-deploy` over SSH) reads it to apply migrations and datasets before each release
 (see below). This doesn't widen the secret's exposure — `tam-deploy` already
