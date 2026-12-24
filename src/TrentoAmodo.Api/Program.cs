@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
-using TrentoAmodo.Api.Cors;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using TrentoAmodo.Application;
 using TrentoAmodo.Infrastructure;
 
@@ -15,14 +16,28 @@ builder.Services.AddControllers()
 builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-builder.Services.AddClientCors(builder.Configuration);
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Connection string 'Default' not configured.");
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
 
+// Per client limit on the account endpoints, against password and code guessing.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
+// The web app is served from another origin. No cookies are used, so any origin is safe to allow.
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+
 var app = builder.Build();
+
+// Real client address behind the local nginx proxy.
+app.UseForwardedHeaders(new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto });
 
 // Configure the HTTP request pipeline.
 app.UseSwagger();
@@ -31,7 +46,7 @@ app.UseSwaggerUI();
 app.UseHttpsRedirection();
 
 app.UseCors();
-
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
