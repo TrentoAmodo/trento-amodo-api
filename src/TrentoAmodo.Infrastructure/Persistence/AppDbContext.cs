@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TrentoAmodo.Domain.Accounts;
+using TrentoAmodo.Domain.Support;
 
 namespace TrentoAmodo.Infrastructure.Persistence;
 
@@ -8,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<User> Users => Set<User>();
     public DbSet<UserSession> Sessions => Set<UserSession>();
     public DbSet<PasswordReset> PasswordResets => Set<PasswordReset>();
+    public DbSet<Feedback> Feedback => Set<Feedback>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,5 +28,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             reset.HasKey(r => r.UserId);
             reset.HasOne<User>().WithOne().HasForeignKey<PasswordReset>(r => r.UserId);
         });
+        modelBuilder.Entity<Feedback>(feedback =>
+            feedback.Property(f => f.Type).HasConversion<string>().HasMaxLength(32));
     }
 }

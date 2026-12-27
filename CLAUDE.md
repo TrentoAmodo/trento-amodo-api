@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state
 
-ASP.NET Core Web API (controller-based) targeting .NET 10, backed by Postgres (EF Core for the app schema, PostGIS + pgRouting for routing). Features: preference-aware walking route planning (`POST /routes`) and address search over the official house numbers (`GET /addresses/search`, and `GET /addresses/reverse` for the closest house number to a point). Optional user accounts (`/auth`): registration, login, logout and password reset by e-mail code.
+ASP.NET Core Web API (controller-based) targeting .NET 10, backed by Postgres (EF Core for the app schema, PostGIS + pgRouting for routing). Features: preference-aware walking route planning (`POST /routes`) and address search over the official house numbers (`GET /addresses/search`, and `GET /addresses/reverse` for the closest house number to a point). Optional user accounts (`/auth`): registration, login, logout and password reset by e-mail code. Anonymous feedback from the app (`POST /feedback`).
 
 ## Commands
 
@@ -37,6 +37,11 @@ Accounts:
 - `Domain/Accounts` — `User`, `UserSession`, `PasswordReset` and `AccountRules` (e-mail normalization, password length).
 - `Application/Accounts` — `AccountService` use cases (sessions, reset codes) and the `IAccountStore`, `IPasswordHasher` and `IEmailSender` ports.
 - `Infrastructure/Accounts` — EF Core store, PBKDF2 password hashing and SMTP e-mail sender (MailKit) fed by an in-memory background queue. Session tokens and reset codes are stored only as hashes.
+
+Feedback:
+- `Domain/Support` — `Feedback`, `FeedbackType` and `FeedbackRules` (description validation).
+- `Application/Support` — `SubmitFeedbackHandler` use case and the `IFeedbackStore` port.
+- `Infrastructure/Support/EfFeedbackStore` — EF Core store.
 
 API project:
 - `Program.cs` — minimal hosting model entry point. Registers MVC controllers (`AddControllers`) and Swashbuckle (`AddSwaggerGen`/`UseSwagger`/`UseSwaggerUI`), with the Swagger UI exposed in every environment at `/swagger`.

@@ -5,9 +5,11 @@ using TrentoAmodo.Application.Accounts;
 using TrentoAmodo.Infrastructure.Accounts;
 using TrentoAmodo.Application.Geocoding;
 using TrentoAmodo.Application.Routing;
+using TrentoAmodo.Application.Support;
 using TrentoAmodo.Infrastructure.Geocoding;
 using TrentoAmodo.Infrastructure.Persistence;
 using TrentoAmodo.Infrastructure.Routing;
+using TrentoAmodo.Infrastructure.Support;
 
 namespace TrentoAmodo.Infrastructure;
 
@@ -30,6 +32,7 @@ public static class DependencyInjection
         services.AddSingleton<EmailQueue>();
         services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<EmailQueue>());
         services.AddHostedService<EmailWorker>();
+        services.AddScoped<IFeedbackStore, EfFeedbackStore>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>("database");
