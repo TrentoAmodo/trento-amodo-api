@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using TrentoAmodo.Application.Accounts;
 using TrentoAmodo.Application.Geocoding;
 using TrentoAmodo.Application.Routing;
 
@@ -8,6 +9,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddScoped<AccountService>();
+        services.AddSingleton(TimeProvider.System);
         services.AddScoped<PlanRouteHandler>();
 
         // The address index is built once and shared by every request.

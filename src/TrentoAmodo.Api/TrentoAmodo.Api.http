@@ -61,3 +61,49 @@ GET {{TrentoAmodo.Api_HostAddress}}/addresses/reverse?lat=46.0674&lon=11.1211
 GET {{TrentoAmodo.Api_HostAddress}}/addresses/reverse?lat=46.0674&lon=11.1211&maxDistance=300
 
 ###
+
+# Account: register
+POST {{TrentoAmodo.Api_HostAddress}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com", "password": "password123"
+}
+
+###
+
+# Account: login
+POST {{TrentoAmodo.Api_HostAddress}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com", "password": "password123"
+}
+
+###
+
+# Account: request a password reset code (without SMTP, it is written to the log)
+POST {{TrentoAmodo.Api_HostAddress}}/auth/forgot-password
+Content-Type: application/json
+
+{
+  "email": "test@example.com"
+}
+
+###
+
+# Account: reset the password with the received code
+POST {{TrentoAmodo.Api_HostAddress}}/auth/reset-password
+Content-Type: application/json
+
+{
+  "email": "test@example.com", "code": "123456", "newPassword": "newpassword123"
+}
+
+###
+
+# Account: logout (token from register or login)
+POST {{TrentoAmodo.Api_HostAddress}}/auth/logout
+Authorization: Bearer <token>
+
+###
