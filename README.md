@@ -16,7 +16,7 @@ ASP.NET Core Web API for the TrentoAmodo project.
 - From `src/TrentoAmodo.Api/`: `dotnet run`
 - HTTP only (port 5121): add `--launch-profile http`
 
-Tests: `dotnet test` from the repo root (domain unit tests in `tests/TrentoAmodo.Domain.Tests`).
+Tests: `dotnet test` from the repo root (domain unit tests in `tests/TrentoAmodo.Domain.Tests`, use case tests in `tests/TrentoAmodo.Application.Tests`).
 
 ## Local services
 
@@ -59,6 +59,26 @@ Matching is tolerant on form and strict on content: case, accents, punctuation, 
 - To load the committed dataset into your local database without rebuilding it: `docker compose exec -T postgres sh -c 'gunzip -c /db/geocoding/geocoding-data.sql.gz | psql -q -U $POSTGRES_USER -d $POSTGRES_DB'`.
 - The API loads the whole directory in memory on the first search (a few MB); restart it after reloading the dataset. On deploy, the dataset is restored on staging only if it changed (see `deploy/SERVER_SETUP.md`).
 
+## Accounts
+
+Login is optional: every routing and address feature works without an account.
+
+- `POST /auth/register` (`email`, `password` of 8-128 characters): returns `email`, `token` and `expiresAt`, or 409 if the account exists.
+- `POST /auth/login` (`email`, `password`): same response, or 401 on wrong credentials.
+- `POST /auth/logout`: revokes the token sent as `Authorization: Bearer <token>` (204).
+- `POST /auth/forgot-password` (`email`): sends a 6-digit code and always answers 202, so it does not reveal which accounts exist.
+- `POST /auth/reset-password` (`email`, `code`, `newPassword`): 204, or 400 if the code is wrong or expired. It revokes all sessions of the user.
+
+Sessions last 30 days. Codes expire after 15 minutes, allow 5 attempts and can be requested again after 1 minute. Each client can send 10 requests per minute to `/auth` (429 beyond that).
+
+Reset e-mails are sent by a background queue through SMTP, configured with `Smtp:Host`, `Smtp:Port` (default 587), `Smtp:User`, `Smtp:Password` and `Smtp:From`. Without `Smtp:Host`, the code is written to the log in Development; elsewhere no e-mail is sent and an error is logged.
+
+## Feedback
+
+`POST /feedback` (`type`: `TechnicalProblem` or `Suggestion`; `description`: 1-1000 characters) saves a report or suggestion (UC-08) and returns 201. It needs no account and stores no user or device data, only the type, the text and the time. Each client can send 5 reports per minute (429 beyond that).
+
+There is no endpoint to read feedback: the team reads it from the database, e.g. `SELECT "CreatedAt", "Type", "Description" FROM "Feedback" ORDER BY "CreatedAt" DESC;`.
+
 ## Database (EF Core)
 
 The API connects to Postgres through `TrentoAmodo.Infrastructure` (the persistence adapter), using EF Core with a code-first workflow.
@@ -72,7 +92,7 @@ The API connects to Postgres through `TrentoAmodo.Infrastructure` (the persisten
      }
    }
    ```
-3. Apply migrations to your local database: `dotnet tool run dotnet-ef database update --project src/TrentoAmodo.Infrastructure --startup-project src/TrentoAmodo.Api`
+3. Apply migrations to your local database: `dotnet tool run dotnet-ef database update --project src/TrentoAmodo.Infrastructure --startup-project src/TrentoAmodo.Api --connection "<your-connection-string>"`
 
 After changing an entity, add a new migration with:
 ```
