@@ -107,3 +107,12 @@ POST {{TrentoAmodo.Api_HostAddress}}/auth/logout
 Authorization: Bearer <token>
 
 ###
+
+# Feedback: submit a report
+POST {{TrentoAmodo.Api_HostAddress}}/feedback
+Content-Type: application/json
+
+{
+  "type": "TechnicalProblem",
+  "description": "The map does not load."
+}

@@ -73,6 +73,12 @@ Sessions last 30 days. Codes expire after 15 minutes, allow 5 attempts and can b
 
 Reset e-mails are sent by a background queue through SMTP, configured with `Smtp:Host`, `Smtp:Port` (default 587), `Smtp:User`, `Smtp:Password` and `Smtp:From`. Without `Smtp:Host`, the code is written to the log in Development; elsewhere no e-mail is sent and an error is logged.
 
+## Feedback
+
+`POST /feedback` (`type`: `TechnicalProblem` or `Suggestion`; `description`: 1-1000 characters) saves a report or suggestion (UC-08) and returns 201. It needs no account and stores no user or device data, only the type, the text and the time. Each client can send 5 reports per minute (429 beyond that).
+
+There is no endpoint to read feedback: the team reads it from the database, e.g. `SELECT "CreatedAt", "Type", "Description" FROM "Feedback" ORDER BY "CreatedAt" DESC;`.
+
 ## Database (EF Core)
 
 The API connects to Postgres through `TrentoAmodo.Infrastructure` (the persistence adapter), using EF Core with a code-first workflow.
